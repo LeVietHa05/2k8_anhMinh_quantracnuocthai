@@ -1,103 +1,110 @@
-import Image from "next/image";
+'use client'
+
+import { useEffect, useState } from "react";
+import { Line } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+} from "chart.js";
+import { io, Socket } from "socket.io-client";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
+
+interface RealtimeData {
+  chart1: number;
+  chart2: number;
+  chart3: number;
+  timestamp?: string;
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [data1, setData1] = useState<number[]>([]);
+  const [data2, setData2] = useState<number[]>([]);
+  const [data3, setData3] = useState<number[]>([]);
+  const [labels, setLabels] = useState<string[]>([]);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  useEffect(() => {
+    // fetch("/api/socketio"); // Khởi tạo server
+
+    const socket: Socket = io({ path: "/api/socketio" });
+
+    // Nhận dữ liệu lịch sử
+    socket.emit("getHistory");
+    socket.on("historyData", (rows: RealtimeData[]) => {
+      setLabels(rows.map((r) => {
+        const date = new Date(r.timestamp ? r.timestamp : "")
+        
+        return date.toLocaleString('vi-VN');
+      }));
+      setData1(rows.map((r) => r.chart1));
+      setData2(rows.map((r) => r.chart2));
+      setData3(rows.map((r) => r.chart3));
+    });
+
+    // Nhận dữ liệu mới
+    socket.on("newData", (msg: RealtimeData) => {
+      setLabels((prev) => [...prev.slice(-9), new Date().toLocaleTimeString()]);
+      setData1((prev) => [...prev.slice(-9), msg.chart1]);
+      setData2((prev) => [...prev.slice(-9), msg.chart2]);
+      setData3((prev) => [...prev.slice(-9), msg.chart3]);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
+  const chartOptions = { responsive: true, maintainAspectRatio: false };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-red-100 via-purple-200 to-blue-300 ">
+      <div className="border-b-1 border-white shadow-lg/20 py-4 mb-6 rounded-b-2xl mx-auto max-w-5xl">
+        <h1 className="text-center text-3xl font-bold  drop-shadow-lg">📊 Hệ thống quan trắc nước thải HCM</h1>
+      </div>
+      <div
+        className=" flex flex-col gap-5 mx-auto max-w-5xl p-4 border border-white/20 rounded-2xl shadow-lg/10"
+      >
+        <div
+          className="max-h-80 min-h-64 border border-white/20 rounded-2xl p-6 bg-white/50 backdrop-blur-lg shadow-lg text-white relative "
+        >
+          <Line
+            className=""
+            options={chartOptions}
+            data={{
+              labels,
+              datasets: [{ label: "pH", data: data1, borderColor: "red" }],
+            }}
+          />
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+        <div
+          className="max-h-80 min-h-64 border border-white/20 rounded-2xl p-6 bg-white/50 backdrop-blur-lg shadow-lg text-white relative "
         >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+          <Line
+            options={chartOptions}
+            data={{
+              labels,
+              datasets: [{ label: "TDS (ppm)", data: data2, borderColor: "blue" }],
+            }}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+        </div>
+        <div
+          className="max-h-80 min-h-64 border border-white/20 rounded-2xl p-6 bg-white/50 backdrop-blur-lg shadow-lg text-white relative "
         >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
+          <Line
+            options={chartOptions}
+            data={{
+              labels,
+              datasets: [{ label: "Nhiệt độ nước (độ C)", data: data3, borderColor: "green" }],
+            }}
           />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        </div>
+      </div>
     </div>
   );
 }
